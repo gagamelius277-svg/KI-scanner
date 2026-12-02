@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inkwell – AI text detector &amp; humanizer</title>
+<meta name="description" content="Check whether a text sounds machine-made and rewrite it so it reads human. Runs fully in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e8edf5;--paper:#fbfcfe;--ink:#16213e;--mute:#5d6785;--line:#cfd7e6;--human:#16946b;--amber:#b7791f;--machine:#3b3fd8;--mark:#ffd3df;--markline:#e0245e}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1426;--paper:#171e36;--ink:#e8ecf8;--mute:#9aa4c4;--line:#2a3354;--human:#3ccf9b;--amber:#e0a43a;--machine:#9a9eff;--mark:#5a2037;--markline:#ff6b96}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+.top{max-width:1100px;margin:0 auto;padding:40px 20px 8px}
+.word{font-weight:800;font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.03em;line-height:1}
+.top p{margin:10px 0 0;color:var(--mute);max-width:52ch}
+.grid{max-width:1100px;margin:0 auto;padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px}
+.lab{display:block;font-weight:600;margin-bottom:8px}
+textarea{width:100%;min-height:300px;resize:vertical;border:1px solid var(--line);border-radius:12px;padding:14px;background:transparent;color:var(--ink);font:1.08rem/1.65 "Newsreader",Georgia,serif}
+textarea:focus-visible,button:focus-visible,input:focus-visible+span{outline:3px solid var(--machine);outline-offset:2px}
+.bar{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--mute);font-size:.9rem;flex-wrap:wrap}
+.sp{flex:1}
+button{font:inherit;cursor:pointer}
+.ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:5px 14px}
+.ghost:hover{border-color:var(--ink)}
+.acts{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn{flex:1;min-width:140px;padding:12px 18px;border-radius:12px;border:2px solid var(--ink);background:none;color:var(--ink);font-weight:600}
+.btn.pri{background:var(--ink);color:var(--paper)}
+.btn:active{transform:translateY(1px)}
+.note{margin:14px 0 0;color:var(--mute);font-size:.85rem}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:-4px 0 18px}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 14px;font-weight:600;color:var(--mute)}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--markline)}
+.empty{color:var(--mute);margin:30px 0}
+.score{display:flex;align-items:center;gap:18px}
+.num{font-weight:800;font-size:4.6rem;line-height:1;letter-spacing:-.05em;color:var(--c)}
+.verd{font-weight:800;font-size:1.5rem;color:var(--c)}
+.sub{color:var(--mute);font-size:.9rem}
+.meter{position:relative;height:12px;border-radius:99px;margin-top:20px;background:linear-gradient(90deg,var(--human),var(--amber),var(--machine))}
+.meter i{position:absolute;top:-5px;left:0;width:6px;height:22px;margin-left:-3px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 3px var(--paper);transition:left .7s cubic-bezier(.2,.9,.3,1)}
+.ends{display:flex;justify-content:space-between;color:var(--mute);font-size:.8rem;margin-top:6px}
+.mets{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}
+.mets div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.mets dt{color:var(--mute);font-size:.82rem}
+.mets dd{margin:0;font-weight:800;font-size:1.4rem}
+h3{margin:18px 0 8px;font-size:1rem}
+.hl{font:1.05rem/1.7 "Newsreader",Georgia,serif;white-space:pre-wrap;border:1px solid var(--line);border-radius:12px;padding:14px;max-height:280px;overflow:auto}
+mark{background:var(--mark);border-bottom:2px solid var(--markline);color:inherit;border-radius:3px;padding:0 2px}
+.seg{border:0;padding:0;margin:0 0 12px;display:flex;gap:6px}
+.seg legend{float:left;margin-right:12px;font-weight:600;padding:6px 0}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0}
+.seg span{display:block;border:1px solid var(--line);border-radius:999px;padding:5px 14px;cursor:pointer}
+.seg input:checked+span{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chk{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:16px;font-size:.95rem}
+.chk label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.chips{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 14px;font-weight:600}
+.chip b{color:var(--human)}
+.src{display:grid;gap:8px;margin:6px 0}
+.src div{display:grid;grid-template-columns:130px 1fr 44px;gap:10px;align-items:center;font-size:.92rem}
+.src i{display:block;height:8px;border-radius:9px;background:var(--machine)}
+.src b{text-align:right}
+.rng{display:flex;gap:10px;align-items:center;margin:0 0 16px;font-size:.95rem;flex-wrap:wrap}
+.rng input{accent-color:var(--markline);width:180px}
+footer{max-width:1100px;margin:0 auto;padding:4px 20px 40px;color:var(--mute);font-size:.85rem}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="word">Inkwell</div>
+  <p>Paste a draft. See if it reads like a machine wrote it, then rewrite it so it sounds like you.</p>
+</header>
+
+<main class="grid">
+  <section class="card" aria-label="Input">
+    <label for="in" class="lab">Your text</label>
+    <textarea id="in" placeholder="Paste or type your text here…" spellcheck="false"></textarea>
+    <div class="bar"><span id="wc">0 words</span><span class="sp"></span><button class="ghost" id="sample">Load sample</button><button class="ghost" id="clear">Clear</button></div>
+    <div class="acts"><button class="btn" id="goD">Check for AI</button><button class="btn pri" id="goH">Humanize</button></div>
+    <p class="note">Everything runs in your browser. Your text is never uploaded.</p>
+  </section>
+
+  <section class="card" aria-label="Results">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tD" aria-selected="true">AI check</button>
+      <button role="tab" id="tH" aria-selected="false">Humanizer</button>
+    </div>
+
+    <div id="pD">
+      <p id="dEmpty" class="empty">Paste at least 40 words and press “Check for AI”.</p>
+      <div id="dRes" hidden>
+        <div class="score"><div class="num" id="sNum">0</div><div><div class="verd" id="sVerd"></div><div class="sub" id="sSub">AI likelihood, out of 100</div></div></div>
+        <div class="meter"><i id="sMark"></i></div>
+        <div class="ends"><span>Human</span><span>AI</span></div>
+        <dl class="mets" id="mets"></dl>
+        <div id="srcBox" hidden><h3>Possible source</h3><div class="src" id="src"></div><p class="sub">Style fingerprints, not proof. Edited or humanized text hides them.</p></div>
+        <h3>Phrases that sound machine-made</h3>
+        <div class="hl" id="hl"></div>
+      </div>
+    </div>
+
+    <div id="pH" hidden>
+      <fieldset class="seg"><legend>Strength</legend>
+        <label><input type="radio" name="int" value="light"><span>Light</span></label>
+        <label><input type="radio" name="int" value="balanced" checked><span>Balanced</span></label>
+        <label><input type="radio" name="int" value="heavy"><span>Heavy</span></label>
+      </fieldset>
+      <div class="chk">
+        <label><input type="checkbox" id="oS" checked>Swap buzzwords</label>
+        <label><input type="checkbox" id="oC" checked>Contractions</label>
+        <label><input type="checkbox" id="oD" checked>Drop em dashes</label>
+        <label><input type="checkbox" id="oR" checked>Vary rhythm</label>
+      </div>
+      <div class="rng"><label for="oE">Human errors</label><input type="range" id="oE" min="0" max="10" value="0"><span id="oEv">Off</span></div>
+      <p id="hEmpty" class="empty">Add some text and press “Humanize”.</p>
+      <div id="hRes" hidden>
+        <textarea id="out" readonly aria-label="Humanized text"></textarea>
+        <div class="chips" id="chips"></div>
+        <div class="bar"><button class="ghost" id="copy">Copy</button><button class="ghost" id="reuse">Use as input</button><button class="ghost" id="again">Rewrite again</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>Detection combines sentence rhythm, stock phrases (English, German, Spanish, French), repeated openings and style irregularities. It has no language model, so it can’t measure true perplexity. Treat scores as a hint, never as proof.</footer>
+
+<script>
+const $=s=>document.querySelector(s);
+const words=t=>t.match(/[\p{L}\p{N}'’]+/gu)||[];
+const sentences=t=>(t.match(/[^.!?\n]+[.!?]+["')\]”]*|[^.!?\n]+$/g)||[]).map(s=>s.trim()).filter(Boolean);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=x=>Math.max(0,Math.min(1,x));
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const matchCase=(o,r)=>/^[A-Z]/.test(o)?cap(r):r;
+
+/* ---------- Detector ---------- */
+const AI_PATTERNS=["delv\\w*","tapestry","testament","landscape","realm","pivotal","crucial","multifaceted","myriad","holistic","seamless\\w*","robust","foster\\w*","embark\\w*","underscor\\w*","leverag\\w*","streamlin\\w*","cutting-edge","ever-evolving","game-chang\\w*","unlock\\w*","elevat\\w*","comprehensive","harness\\w*","navigat\\w* the (?:complexit\\w+|landscape)","it(?:'|’)s (?:important|worth|crucial) (?:to note|noting)","it is (?:important|worth|crucial) (?:to note|noting)","in today(?:'|’)s (?:fast-paced|digital|modern)[\\w -]*","plays? a (?:vital|crucial|key|pivotal) role","shed\\w* light on","in conclusion","in summary","moreover","furthermore","additionally","not only[^.]{3,60}but also","a plethora of","rapidly evolving","at the end of the day"];
+const PAT_DE=["darüber hinaus","des weiteren","zusammenfassend\\w*","abschließend","es ist (?:wichtig|erwähnenswert|zu beachten)[^.]{0,20}","in der heutigen (?:schnelllebigen|digitalen|modernen) \\w+","eine vielzahl von","spielt eine (?:entscheidende|zentrale|wichtige) rolle","von entscheidender bedeutung","nahtlos\\w*","ganzheitlich\\w*","maßgeblich\\w*","tauchen wir ein","insgesamt lässt sich","unverzichtbar\\w*","vielschichtig\\w*","wegweisend\\w*","zukunftsweisend\\w*","ein breites spektrum","nicht nur[^.]{3,60}sondern auch","zusammenspiel","dementsprechend"];
+const PAT_ES=["además","en conclusión","en resumen","cabe destacar","es importante (?:destacar|señalar|tener en cuenta)","en el mundo actual","desempeña un papel (?:crucial|fundamental|clave)","un abanico de","sin lugar a dudas","panorama","sumergirnos","en definitiva","no solo[^.]{3,60}sino también"];
+const PAT_FR=["de plus","en outre","en conclusion","en somme","il est important de (?:noter|souligner)","il convient de","dans le monde (?:actuel|d(?:'|’)aujourd(?:'|’)hui)","joue un rôle (?:crucial|essentiel|clé|majeur)","un large éventail","paysage","plongeons","non seulement[^.]{3,60}mais aussi"];
+const REs={};
+function aiRe(l){return REs[l]||(REs[l]=new RegExp("(?<![\\p{L}])(?:"+AI_PATTERNS.concat({de:PAT_DE,es:PAT_ES,fr:PAT_FR}[l]||[]).join("|")+")","giu"))}
+const TRANS=/^(?:moreover|furthermore|additionally|in conclusion|in summary|overall|therefore|consequently|ultimately|darüber hinaus|des weiteren|zusammenfassend|außerdem|zudem|abschließend|insgesamt|además|en conclusión|en resumen|de plus|en outre|en conclusion|en somme)(?![\p{L}])/iu;
+const STOP={en:"the and of to in is that it for with as was on are this",de:"der die das und ist nicht ein eine zu mit von den auf für auch",es:"el la los las de que y en un una es por con para se",fr:"le la les des et est un une que pour dans pas qui sur avec"};
+const LANG={en:"English",de:"German",es:"Spanish",fr:"French"};
+function detectLang(t){
+  const w=words(t).map(x=>x.toLowerCase());let best="en",bs=-1;
+  for(const k in STOP){const set=new Set(STOP[k].split(" "));const c=w.filter(x=>set.has(x)).length;if(c>bs){bs=c;best=k}}
+  return best;
+}
+const MODELS={
+"ChatGPT / GPT":[[/delv\w*|tapestry|testament|landscape|realm|pivotal|multifaceted|seamless\w*|underscor\w*/gi,2],[/moreover|furthermore|in conclusion|additionally|darüber hinaus|zusammenfassend/gi,1.5],[/it(?:'|’)s (?:important|worth) (?:to note|noting)|it is important to note/gi,2],[/—/g,1],[/let(?:'|’)s dive in|certainly!|sure!/gi,2]],
+"Claude":[[/i(?:'|’)d be happy to|i should note|i want to (?:be|note|flag)/gi,3],[/\b(?:genuinely|nuanced|thoughtful(?:ly)?|straightforward|fascinating)\b/gi,1.5],[/it(?:'|’)s worth (?:noting|mentioning)|that said,|to be (?:fair|clear),/gi,1.5],[/—/g,.6],[/\b(?:perhaps|arguably)\b/gi,1]],
+"Gemini":[[/\*\*[^*]+\*\*/g,1.5],[/^\s*\*\s+/gm,2],[/here(?:'|’)s a (?:breakdown|look)|okay, let(?:'|’)s|key takeaways?|think of it (?:as|like)/gi,2.5],[/absolutely!|great question/gi,2],[/\bultimately\b/gi,1]],
+"DeepSeek / Llama":[[/in summary|overall,|to summarize/gi,1.5],[/^\s*\d+\.\s+\*\*/gm,2],[/i hope this helps|let me know if you (?:need|have)|feel free to (?:ask|reach)/gi,3],[/\bcertainly\b|\bhere are\b/gi,1.2],[/[\u{1F300}-\u{1FAFF}\u2705\u2728]/gu,2]]
+};
+function attribute(t){
+  const raw=Object.entries(MODELS).map(([k,fs])=>[k,fs.reduce((a,[re,w])=>a+w*Math.min(4,(t.match(re)||[]).length),0)]);
+  const tot=raw.reduce((a,[,v])=>a+v,0);
+  return tot<2?[]:raw.filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>[k,Math.round(100*v/(tot+4))]);
+}
+
+function analyze(t,lang){
+  lang=lang||detectLang(t);
+  const w=words(t),n=w.length||1,S=sentences(t);
+  const lens=S.map(s=>words(s).length),k=lens.length||1;
+  const mean=lens.reduce((a,b)=>a+b,0)/k;
+  const sd=Math.sqrt(lens.reduce((a,b)=>a+(b-mean)**2,0)/k);
+  const cv=mean?sd/mean:0;
+  const re=aiRe(lang),hits=[];let m;re.lastIndex=0;
+  while((m=re.exec(t)))hits.push([m.index,m.index+m[0].length]);
+  const dashes=(t.match(/—/g)||[]).length;
+  const contr=(t.match(/\b\w+['’](?:t|s|re|ve|ll|d|m)\b/gi)||[]).length;
+  const trans=S.filter(s=>TRANS.test(s)).length;
+  const starts={};S.forEach(s=>{const f=(words(s)[0]||"").toLowerCase();starts[f]=(starts[f]||0)+1});
+  const rep=Object.values(starts).reduce((a,v)=>a+(v>1?v-1:0),0)/k;
+  const irr=(t.match(/(?:^|[.!?]\s+)\p{Ll}|[ \t]{2,}|[!?]{2,}|\.\./gu)||[]).length+(lang==="en"?(t.match(/\b(?:dont|cant|doesnt|didnt|wont|isnt|ive|thats|youre)\b/gi)||[]).length:0);
+  const per=x=>x*100/n;
+  const wt=[[.30,clamp(per(hits.length)/3.5)],[.20,clamp(1-cv/.6)],[.10,clamp(rep/.3)],[.10,clamp((trans/k)/.25)],[.08,clamp(per(dashes))],[.10,clamp(1-per(irr))]];
+  if(lang==="en")wt.push([.12,clamp(1-per(contr)/1.5)]);
+  const score=Math.round(100*wt.reduce((a,[x,y])=>a+x*y,0)/wt.reduce((a,[x])=>a+x,0));
+  return{score,n:w.length,hits,mean,cv,lang,uniq:new Set(w.map(x=>x.toLowerCase())).size/n};
+}
+
+function verdict(s){
+  return s<30?["Likely human","var(--human)"]:s<55?["Mostly human","var(--human)"]:s<72?["Mixed signals","var(--amber)"]:["Likely AI","var(--machine)"];
+}
+
+function runDetect(){
+  const t=$("#in").value,a=analyze(t);
+  const ok=a.n>=40;
+  $("#dEmpty").hidden=ok;$("#dRes").hidden=!ok;
+  if(!ok){$("#dEmpty").textContent=t.trim()?"That’s only "+a.n+" words. Paste at least 40 for a useful result.":"Paste at least 40 words and press “Check for AI”.";return}
+  const [label,col]=verdict(a.score);
+  $("#dRes").style.setProperty("--c",col);
+  $("#sNum").textContent=a.score;$("#sVerd").textContent=label;
+  $("#sSub").textContent=LANG[a.lang]+" · AI likelihood, out of 100";
+  const src=a.score>=45?attribute(t):[];
+  $("#srcBox").hidden=!src.length;
+  $("#src").innerHTML=src.map(([k,v])=>`<div><span>${k}</span><i style="width:${v}%"></i><b>${v}%</b></div>`).join("");
+  $("#sMark").style.left="0%";requestAnimationFrame(()=>requestAnimationFrame(()=>$("#sMark").style.left=a.score+"%"));
+  $("#mets").innerHTML=[
+    ["Flagged phrases",a.hits.length],
+    ["Words per sentence",Math.round(a.mean)],
+    ["Rhythm variation",Math.round(a.cv*100)+"%"],
+    ["Vocabulary variety",Math.round(a.uniq*100)+"%"]
+  ].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+  let html="",last=0;
+  for(const [s,e] of a.hits){html+=esc(t.slice(last,s))+"<mark>"+esc(t.slice(s,e))+"</mark>";last=e}
+  html+=esc(t.slice(last));
+  $("#hl").innerHTML=a.hits.length?html:"Nothing flagged. Any score here comes from rhythm and style, not from stock phrases.";
+}
+
+/* ---------- Humanizer ---------- */
+const SWAPS=[
+["delve into",["dig into","look into","explore"]],["delves into",["digs into","looks into"]],
+["utili[sz]e",["use"]],["utili[sz]es",["uses"]],["leverage",["use"]],["leverages",["uses"]],["leveraging",["using"]],
+["in order to",["to"]],["a myriad of",["lots of","plenty of"]],["a plethora of",["plenty of","loads of"]],
+["crucial",["key","important"]],["pivotal",["key","central"]],["seamlessly",["smoothly"]],["seamless",["smooth"]],
+["robust",["solid","strong"]],["comprehensive",["full","thorough"]],["facilitate",["help with","ease"]],
+["numerous",["many","plenty of"]],["commence",["start","begin"]],["ensure",["make sure"]],
+["tapestry",["mix","blend"]],["landscape",["scene","field"]],["realm",["world","area"]],
+["a testament to",["proof of","a sign of"]],["underscores",["shows"]],["underscore",["show"]],
+["foster",["build","grow"]],["embark on",["start","begin"]],["cutting-edge",["modern","latest"]],
+["ever-evolving",["changing","shifting"]],["game-changer",["big deal","real shift"]],["unlock",["open up","create"]],
+["elevate",["lift","improve"]],["harness",["use","tap into"]],["streamline",["simplify","smooth out"]],
+["holistic",["all-round","broad"]],["multifaceted",["complex","many-sided"]],
+["it(?:'|’)s important to note that ",["keep in mind that ","note that "]],["it is important to note that ",["keep in mind that ","note that "]],
+["in today(?:'|’)s (?:[\\w-]+ )+(?:world|landscape|era|age)",["these days","right now"]],["navigate the complexities of",["deal with","handle"]],["plays? a (?:crucial|vital|key|pivotal) role in",["matters a lot for","is key to"]],["it is evident that",["clearly,"]],["fostering",["building"]],["fosters",["builds"]],["unlocking",["opening up"]],["harnessing",["using"]],["elevates",["lifts"]],["streamlined",["simpler"]],["streamlines",["simplifies"]],
+["in conclusion,",["all in all,","in the end,"]],["in summary,",["in short,","put simply,"]],
+["moreover,",["also,","plus,"]],["furthermore,",["on top of that,","also,"]],["additionally,",["also,","plus,"]]
+];
+SWAPS.push(["darüber hinaus",["außerdem","zudem"]],["des weiteren",["außerdem","zudem"]],["zusammenfassend lässt sich sagen, dass",["unterm Strich gilt, dass","alles in allem gilt, dass"]],["zusammenfassend,",["kurz gesagt,"]],["es ist wichtig zu beachten, dass",["man sollte bedenken, dass"]],["in der heutigen (?:schnelllebigen|digitalen|modernen) (?:welt|zeit)",["heutzutage"]],["von entscheidender bedeutung",["wichtig","entscheidend"]],["nahtlos",["reibungslos"]],["ganzheitlich",["umfassend"]],["maßgeblich",["stark","deutlich"]],["unverzichtbar",["unentbehrlich"]],["spielt eine entscheidende rolle",["ist wichtig"]],["tauchen wir ein",["schauen wir hin"]],["vielschichtig",["komplex"]],["zukunftsweisend",["modern"]]);
+const CONTR=[["it is","it's"],["that is","that's"],["there is","there's"],["what is","what's"],["do not","don't"],["does not","doesn't"],["did not","didn't"],["cannot","can't"],["will not","won't"],["is not","isn't"],["are not","aren't"],["was not","wasn't"],["were not","weren't"],["have not","haven't"],["has not","hasn't"],["would not","wouldn't"],["should not","shouldn't"],["could not","couldn't"],["they are","they're"],["we are","we're"],["you are","you're"],["I am","I'm"],["let us","let's"]];
+const INTER=["Honestly, ","Truth is, ","To be fair, ","Look, ","Frankly, "];
+
+const re_=(src,flags="gi")=>new RegExp("\\b"+src+(/\w$/.test(src)?"\\b":""),flags);
+
+function rhythm(t,limit,inter){
+  let idx=0;
+  return t.split("\n").map(par=>{
+    const parts=par.match(/[^.!?]+[.!?]+["')\]”]*\s*|[^.!?]+$/g)||[par];
+    return parts.map((s,i)=>{
+      if(words(s).length>limit){
+        const mid=s.length/2,rx=/(, (?:and|but|so|und|aber)\s|; )/g;let best=null,bd=1e9,m;
+        while((m=rx.exec(s))){const d=Math.abs(m.index-mid);if(d<bd){bd=d;best=[m[0],m.index]}}
+        if(best){
+          const [sep,at]=best,head=s.slice(0,at),tail=s.slice(at+sep.length);
+          s=sep==="; "?head+". "+cap(tail):head+". "+cap(sep.slice(2).trim())+" "+tail;
+        }
+      }
+      if(inter&&/[.!]\s*$/.test(s)&&Math.random()<.18)s=s.replace(/(\S)(\s*)$/,"$1 "+pick(SHORT)+"$2");
+      if(inter&&idx++>0&&Math.random()<.15&&!/^\s*["(\d]/.test(s))
+        s=s.replace(/^(\s*)([A-Z])([a-z])/,(a,sp,c,d)=>sp+pick(INTER)+c.toLowerCase()+d);
+      return s;
+    }).join("");
+  }).join("\n");
+}
+
+const fixArticles=t=>t.replace(/\b([Aa]n?) ([A-Za-z]+)/g,(m,a,w)=>{const v=(/^[aeiou]/i.test(w)&&!/^(uni|use|usu|eu|one|ur)/i.test(w))||/^(hour|honest|heir|honor)/i.test(w);return (a[0]==="A"?"A":"a")+(v?"n":"")+" "+w});
+const SHORT=["That matters.","Simple as that.","Worth remembering.","Easy to miss.","It adds up."];
+function humanize(t,o,lang){
+  const p={light:.5,balanced:.85,heavy:1}[o.level];
+  let r=t;
+  if(o.swap)for(const [src,opts] of SWAPS)r=r.replace(re_(src),m=>Math.random()<p?matchCase(m,pick(opts)):m);
+  if(o.contr&&lang==="en")for(const [f,s] of CONTR)r=r.replace(re_(f),m=>Math.random()<p?matchCase(m,s):m);
+  if(o.dash)r=r.replace(/\s*—\s*|\s+–\s+/g,", ");
+  if(o.rhythm)r=rhythm(r,{light:34,balanced:22,heavy:16}[o.level],o.level==="heavy"&&lang==="en");
+  if(o.swap&&lang==="en")r=fixArticles(r);
+  return r.replace(/ {2,}/g," ").replace(/\.\s*\./g,".");
+}
+
+const NEAR={a:"sqwz",e:"wrd",i:"uok",o:"ipl",u:"yij",n:"bm",s:"adw",t:"ryg",r:"etf",l:"kop",d:"sfe",c:"xv",m:"nk",h:"gj",g:"fh"};
+const HOMO=[[/^their$/i,"there"],[/^there$/i,"their"],[/^your$/i,"you're"],[/^than$/i,"then"],[/^then$/i,"than"],[/^dass$/i,"das"],[/^wieder$/i,"wider"],[/^seit$/i,"seid"]];
+function addErrors(t,per100){
+  if(!per100)return{text:t,count:0};
+  const toks=[...t.matchAll(/\p{L}{4,}/gu)];
+  const n=Math.min(toks.length,Math.round(words(t).length*per100/100));
+  const idx=[...toks.keys()].sort(()=>Math.random()-.5).slice(0,n).sort((a,b)=>b-a);
+  let r=t,c=0;
+  for(const i of idx){
+    const w=toks[i][0],at=toks[i].index,j=1+Math.floor(Math.random()*(w.length-2));
+    if(/^\p{Lu}/u.test(w)&&!/(^|[.!?]\s*)$/.test(r.slice(0,at)))continue;
+    const swap=w.slice(0,j)+w[j+1]+w[j]+w.slice(j+2),k=Math.floor(Math.random()*6);
+    let nw=swap;
+    if(k===1)nw=w.slice(0,j)+w.slice(j+1);
+    else if(k===2)nw=w.slice(0,j)+w[j]+w.slice(j);
+    else if(k===3){const nb=NEAR[w[j].toLowerCase()];if(nb)nw=w.slice(0,j)+pick(nb.split(""))+w.slice(j+1)}
+    else if(k===4){const h=HOMO.find(([x])=>x.test(w));if(h)nw=matchCase(w,h[1])}
+    else if(k===5)nw=/^\p{Lu}/u.test(w)?w[0].toLowerCase()+w.slice(1):/^\s/.test(r.slice(at+w.length))?w+" ":swap;
+    if(nw===w)continue;
+    r=r.slice(0,at)+nw+r.slice(at+w.length);c++;
+  }
+  r=r.replace(/\b(don|can|doesn|didn|isn|wasn|couldn|wouldn|shouldn)'t\b/g,(m,a)=>Math.random()<per100/10?(c++,a+"t"):m);
+  return{text:r,count:c};
+}
+
+function runHum(){
+  const t=$("#in").value;
+  $("#hEmpty").hidden=!!t.trim();$("#hRes").hidden=!t.trim();
+  if(!t.trim())return;
+  const o={level:document.querySelector("input[name=int]:checked").value,swap:$("#oS").checked,contr:$("#oC").checked,dash:$("#oD").checked,rhythm:$("#oR").checked};
+  const lang=detectLang(t),e=addErrors(humanize(t,o,lang),+$("#oE").value),out=e.text;$("#out").value=out;
+  const a=analyze(t,lang),b=analyze(out,lang);
+  $("#chips").innerHTML=(a.n>=25)
+    ?`<span class="chip">AI score ${a.score} → <b>${b.score}</b></span><span class="chip">${b.n} words</span>`
+    :`<span class="chip">${b.n} words</span><span class="chip">Add 25+ words to see a score</span>`;
+  if(e.count)$("#chips").insertAdjacentHTML("beforeend",`<span class="chip">${e.count} errors added</span>`);
+}
+
+/* ---------- UI ---------- */
+function show(tab){
+  const d=tab==="D";
+  $("#pD").hidden=!d;$("#pH").hidden=d;
+  $("#tD").setAttribute("aria-selected",d);$("#tH").setAttribute("aria-selected",!d);
+}
+const SAMPLE="In today's fast-paced digital landscape, it is important to note that effective communication plays a crucial role in fostering meaningful connections. Moreover, leveraging cutting-edge tools can streamline workflows and unlock a myriad of opportunities for growth. Furthermore, organizations that embrace a holistic approach are better positioned to navigate the complexities of an ever-evolving market. In conclusion, it is evident that a robust strategy is not merely beneficial but essential for long-term success.";
+const count=()=>$("#wc").textContent=words($("#in").value).length+" words";
+
+$("#in").addEventListener("input",count);
+$("#sample").onclick=()=>{$("#in").value=SAMPLE;count()};
+$("#clear").onclick=()=>{$("#in").value="";count();$("#dRes").hidden=true;$("#hRes").hidden=true;$("#dEmpty").hidden=false;$("#hEmpty").hidden=false;$("#in").focus()};
+$("#tD").onclick=()=>show("D");$("#tH").onclick=()=>show("H");
+$("#goD").onclick=()=>{show("D");runDetect()};
+$("#goH").onclick=()=>{show("H");runHum()};
+$("#again").onclick=runHum;
+$("#oE").addEventListener("input",e=>$("#oEv").textContent=+e.target.value?e.target.value+" per 100 words":"Off");
+$("#pH").addEventListener("change",()=>{if(!$("#hRes").hidden)runHum()});
+$("#reuse").onclick=()=>{$("#in").value=$("#out").value;count();show("D");runDetect()};
+$("#copy").onclick=async e=>{
+  try{await navigator.clipboard.writeText($("#out").value);e.target.textContent="Copied"}catch{$("#out").select();e.target.textContent="Press Ctrl+C"}
+  setTimeout(()=>e.target.textContent="Copy",1500);
+};
+</script>
+</body>
+</html>
